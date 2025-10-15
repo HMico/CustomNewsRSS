@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- Enter your company or title below -->
+    <title>Your Desired News Feed</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+ 
+                    colors: {
+                        'tdw-green': '#006523',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+ 
+        #feed-content::-webkit-scrollbar {
+            width: 8px;
+        }
+        #feed-content::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 4px;
+        }
+        #feed-content::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        #rss-widget-container {
+            box-shadow: none !important;
+            background-color: transparent !important;
+        }
+    </style>
+</head>
+
+<body class="flex justify-center font-sans p-0 m-0">
+
+
+    <div id="rss-widget-container" class="w-full p-0 transition-all duration-300">
+
+
+        <div id="feed-content" class="space-y-4 max-h-[500px] overflow-y-auto">
+ 
+            <div id="loading-spinner" class="flex justify-center items-center h-48">
+                <svg class="animate-spin -ml-1 mr-3 h-8 w-8 text-tdw-green" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span class="text-lg text-gray-500">Fetching articles...</span>
+            </div>
+
+        </div>
+
+    </div>
+
+    <script>
+    // Enter what you want to search for seperated by "+" below (ex. Meta+AI+Glasses)
+        const RSS_URL = 'https://news.google.com/rss/search?q=Enter+Search+Criteria+Here'; 
+        const API_URL = 'https://api.rss2json.com/v1/api.json?rss_url=';
+        const feedContent = document.getElementById('feed-content');
+        const loadingSpinner = document.getElementById('loading-spinner');
+        
+        function toPlainText(html) {
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = html;
+
+            let text = tempDiv.textContent || tempDiv.innerText || "";
+
+            const maxLength = 200;
+            if (text.length > maxLength) {
+                text = text.substring(0, maxLength) + '...';
+            }
+            return text.replace(/\s+/g, ' ').trim();
+        }
+
+        function renderItem(item) {
+
+            const description = toPlainText(item.description || item.content || '');
+            
+            return `
+                <a href="${item.link}" target="_blank" rel="noopener noreferrer"
+                   class="block p-4 bg-gray-50 hover:bg-gray-100 rounded-lg transition duration-200 ease-in-out border border-gray-200 cursor-pointer group">
+                    <h2 class="text-lg font-semibold text-gray-800 group-hover:text-tdw-green">
+                        ${item.title}
+                    </h2>
+                    <p class="text-sm text-gray-500 mt-1 mb-2">
+                        ${new Date(item.pubDate).toLocaleDateString()}
+                        ${item.author && item.author !== 'null' ? ' &bull; ' + item.author : ''}
+                    </p>
+                    <p class="text-gray-600 text-sm">
+                        ${description}
+                    </p>
+                </a>
+            `;
+        }
+
+
+        async function fetchRSS() {
+            feedContent.innerHTML = '';
+            loadingSpinner.classList.remove('hidden');
+            
+            const proxyUrl = `${API_URL}${encodeURIComponent(RSS_URL)}`;
+            
+            try {
+                const response = await fetch(proxyUrl);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+
+                if (data.status === 'error' || !data.items || data.items.length === 0) {
+                     feedContent.innerHTML = `
+                        <div class="p-6 text-center bg-red-50 rounded-lg border border-red-200">
+                            <p class="text-red-700 font-semibold mb-2">Error Fetching Feed</p>
+                        </div>
+                    `;
+                    return;
+                }
+ 
+                let itemsHtml = '';
+                data.items.forEach(item => {
+                    itemsHtml += renderItem(item);
+                });
+                
+                feedContent.innerHTML = itemsHtml;
+                
+            } catch (error) {
+                console.error('Fetch error:', error);
+                feedContent.innerHTML = `
+                    <div class="p-6 text-center bg-red-50 rounded-lg border border-red-200">
+                        <p class="text-red-700 font-semibold mb-2">Connection Error</p>
+                        <p class="text-red-600 text-sm">An error occurred while connecting to the news server.</p>
+                    </div>
+                `;
+            } finally {
+                loadingSpinner.classList.add('hidden');
+            }
+        }
+
+        window.onload = () => {
+             fetchRSS();
+        };
+    </script>
+
+</body>
+</html>
